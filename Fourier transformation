@@ -1,0 +1,61 @@
+clc;clear;close all;
+[b,a] = uigetfile('.xlsx');
+[Data, adr] = xlsread([a filesep b]);
+
+data= Data(4:end,:); % data
+coo = Data(1:2,:); % coordinate
+area= Data(2,:);
+T = input("Choose The number of Piezometer which you want to consider: ");
+co = utmcon(coo(1,:),coo(2,:));
+points = [co.x;co.y];
+points =points';
+
+REE = Euclideanf(points);
+SS=REE.distMatrix;
+p=0;
+for j = 1 : size(SS,1)
+[distanceF1, SIn1]=find(SS(j,:)==0); % main point
+SI(j)=SIn1;
+[distanceF, SIn]=sort(REE.distMatrix(j,:));
+SII(:,j)=SIn;
+SII1(:,j)=REE.distMatrix(j,:);
+
+SelectFinalPoint=SIn(1,2:T); % Around points
+for N = 1:size(SelectFinalPoint,2)
+    
+ YZ(:,N) =data(:, SelectFinalPoint(N));
+ YZm=data(:, SIn(1));
+ Adjust(j,N)=adr(1,SelectFinalPoint(N));
+ DistA(j,N)=distanceF(1,SelectFinalPoint(N));
+ 
+end 
+
+for e =1:15 %size(YZ,1)
+% Initialize semivariogram
+for o=1:size(DistA,2)
+Z1 =YZm(e); % Value at point 1
+Z2 = YZ(e,o); % Value at point 2
+
+% Calculate the semi-variance
+semivariance(e, o) = (1/2) * (Z1 - Z2)^2;
+
+% Display the result
+fprintf('The semi-variance for the two points is: %.2f\n', semivariance);  
+    
+
+end
+end
+figure;
+semilogy( DistA(j,:)',semivariance, 'ro', 'LineWidth', 2); % Plot the points and connect them
+xlabel('Distance (h)');
+ylabel('semivariance,');
+title('Visualization of Two Points for Semi-variogram');
+set(gcf, 'Name',  adr{1,j}, 'NumberTitle', 'off');
+grid on;
+p= p+1;
+disp(p);
+
+%      dist = norm(coords(o, :) - coords(jj, :));
+
+end
+% end% Optionally fit a model (e.g., spherical or exponential)
