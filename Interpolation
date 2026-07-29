@@ -1,0 +1,140 @@
+clc;clear; close all;
+[b,a] = uigetfile('.xlsx');
+[Data, adr] = xlsread([a filesep b]);
+
+data= Data(4:end,:); % data
+coo = Data(1:2,:); % coordinate
+area= Data(2,:);
+T = input("Choose The number of Piezometer which you want to consider: ");
+co = utmcon(coo(1,:),coo(2,:));
+figure;     
+scatter(co.x,co.y);
+hold on;
+
+% Combine Y and Z into a matrix
+points = [co.x;co.y];
+points =points';
+
+REE = Euclideanf(points);
+SS=REE.distMatrix;
+for j = 1 : size(SS,1)
+[distanceF1, SIn1]=find(SS(j,:)==0);
+SI(j)=SIn1;
+[distanceF, SIn]=sort(REE.distMatrix(j,:));
+SII(:,j)=SIn;
+SII1(:,j)=REE.distMatrix(j,:);
+
+SelectFinalPoint=SIn(1,2:T);
+for N = 1:size(SelectFinalPoint,2)
+    
+ YZ(:,N) =data(:, SelectFinalPoint(N));
+ 
+ Adjust(j,N)=adr(1,SelectFinalPoint(N));
+ X(:,N) = co.x(1,N);
+ Y (:,N)= co.y(1,N);
+end 
+
+X1 = data(:,SIn1);
+% Y= data(:,2);
+% Z=data(:,3);
+% YZ=[Y,Z];
+
+
+
+
+% Sample data (known points with X, Y, and Z coordinates)
+
+
+Z = YZ;
+
+% Initialize an array to store errors
+errors = zeros(length(X), 1);
+
+for i = 1:length(Z)
+    % Exclude the i-th point
+    X_train = X;
+    Y_train = Y;
+    Z_train = Z(i,:);
+    FF= [X_train;Y_train;Z_train ];
+  
+     scatter(X_train,Y_train,'filled');
+    
+    % Create scattered interpolant with remaining points
+    F = scatteredInterpolant(X_train, Y_train, Z_train, 'natural');
+    
+    [xq(i), yq(i)] = meshgrid(min(X(i)):0.1:max(X(i)), min(Y(i)):0.1:max(Y(i)));
+    % Predict Z for the excluded point (X(i), Y(i))
+%     Z_pred = F(X(i), Y(i));
+     Z_pred = F(xq(i), yq(i));
+    % Calculate error for this point
+    errors(j) = Z(i) - Z_pred;  % Actual - Predicted
+ 
+    % Optionally display the error for each point
+    fprintf('Point %d: Actual Z = %.2f, Predicted Z = %.2f, Error = %.2f\n', j, Z(j), Z_pred, errors(j));
+    datap(ii,j)=Z_pred;
+ end  
+    
+
+
+% Calculate error metrics
+mean_error = mean(errors);
+rmse = sqrt(mean(errors.^2));
+
+% Display overall error metrics
+fprintf('\nMean Error: %.2f\n', mean_error);
+fprintf('Root Mean Squared Error (RMSE): %.2f\n', rmse);
+
+ 
+% for j = 1: size(YZ,2)
+%     
+%     figure;
+%    
+%     plot(data(:,j));
+%     hold on;
+%     plot(datap(:,j));
+%     legend('Data','Datap')
+%    set(gcf, 'Name',  adr{1,j}, 'NumberTitle', 'off');
+%    
+%    
+% end 
+end
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function co= utmcon(a,b)
+
+   xmin =min(a);
+   ymin=min(b);
+ 
+   xmin1=a-xmin;
+   ymin1=b-ymin;
+   xmax =max(xmin1);
+   ymax=max(ymin1);
+   
+   xmin2= (xmin1.*10);
+   ymin2= (ymin1.*10);
+   
+    x = xmin2./xmax;
+    y = ymin2./ymax;
+   
+   
+
+    co.xmin=xmin;
+    co.ymin=ymin;
+    co.xmax=xmax;
+    co.ymax=ymax;
+    co.xmin1=xmin1;
+    co.ymin1=ymin1;
+    co.x=x;
+    co.y=y;
+   
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+
+
+xlswrite([a filesep 'RESULTS101.xlsx'],rmse,'result','B');
