@@ -1,0 +1,105 @@
+clc; clear; close all;
+
+% Select and read the Excel file
+[b, a] = uigetfile('.xlsx');
+if isequal(b, 0)
+    disp('File selection cancelled.');
+    return;
+end
+
+[Data, adr] = xlsread(fullfile(a, b));
+
+data = Data(4:end, :); % Extract data
+coo = Data(1:2, :); % Extract coordinates
+T = input("Choose the number of Piezometers to consider: ");
+
+% Coordinate Conversion
+co = utmcon(coo(1, :), coo(2, :));
+figure;     
+scatter(co.x, co.y);
+title('Piezometer Locations');
+xlabel('X Coordinate');
+ylabel('Y Coordinate');
+
+% Distance Matrix Calculation
+points = [co.x; co.y]';
+REE = Euclideanf(points);
+SS = REE.distMatrix;
+
+% Initialize results
+numPoints = size(SS, 1);
+Result = zeros(numPoints, T-1);
+Adjust = cell(numPoints, T-1);
+
+for j = 1:numPoints
+    [~, sortedIndices] = sort(SS(j, :));
+    SelectFinalPoint = sortedIndices(2:T); % Skip self (index 1)
+    
+    for N = 1:length(SelectFinalPoint)
+        YZ = data(:, SelectFinalPoint(N));
+        Adjust{j, N} = adr{1, SelectFinalPoint(N)};
+        X = data(:, j);
+        
+        % Perform Regression
+        result = Regression(X, YZ);
+        X_pred = result.predicted_X;
+        
+        % Calculate R-squared
+        SSR = sum((X - X_pred).^2);
+        SST = sum((X - mean(X)).^2);
+        R_squared = 1 - (SSR / SST);
+        
+        Result(j, N) = R_squared;
+        fprintf('Piezometer %d to %d: R-squared = %.4f\n', j, SelectFinalPoint(N), R_squared);
+    end
+end
+
+% Write results to Excel
+resultsFile = fullfile(a, 'RESULTS.xlsx');
+writematrix(Result', resultsFile, 'Sheet', 'result',  'B');
+writecell(adr, resultsFile, 'Sheet', 'result', 'A');
+writecell(Adjust, resultsFile, 'Sheet', 'result', 'C');
+disp('Results saved to RESULTS.xlsx');
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function result = Regression(varargin)
+    % Ensure that at least two arguments are passed: X and YZ matrix
+    if length(varargin) < 2
+        error('At least two arguments are required: independent variable X and matrix of dependent variables YZ');
+    end
+    
+    % Extract independent variable X and dependent variables matrix YZ
+    X = varargin{1};
+    YZ = varargin{2};
+
+    % Check dimensions to ensure YZ has multiple columns for multivariate regression
+    if size(YZ, 1) ~= length(X)
+        error('Number of rows in YZ must match the length of X');
+    end
+
+    % Add a column of ones to YZ for the intercept term
+    YZ_with_intercept = [ones(size(YZ, 1), 1), YZ];
+
+    % Perform regression to predict X from Y and Z
+    coefficients = YZ_with_intercept \ X;
+
+    % Extract intercept and coefficients
+    intercept = coefficients(1);
+    coeffs = coefficients(2:end);
+
+    % Calculate predicted values for X
+    X_pred = YZ_with_intercept * coefficients;
+
+    % Store the results in the output structure
+    result.intercept = intercept;
+    result.coefficients = coeffs;
+    result.predicted_X = X_pred;
+   
+end
+
+
+
